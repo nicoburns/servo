@@ -19,7 +19,9 @@ use crate::dom::html::htmlanchorelement::HTMLAnchorElement;
 use crate::dom::html::htmlareaelement::HTMLAreaElement;
 use crate::dom::html::htmlformelement::HTMLFormElement;
 use crate::dom::html::htmllinkelement::HTMLLinkElement;
+use crate::dom::mathmlelement::MathMLElement;
 use crate::dom::node::NodeTraits;
+use crate::dom::svg::svgaelement::SVGAElement;
 use crate::dom::types::Element;
 use crate::dom::window::windowproxy::WindowOpenType;
 use crate::navigation::navigate;
@@ -205,7 +207,11 @@ impl LinkRelations {
 
         let allowed_relations = if element.is::<HTMLLinkElement>() {
             Self::ALLOWED_LINK_RELATIONS
-        } else if element.is::<HTMLAnchorElement>() || element.is::<HTMLAreaElement>() {
+        } else if element.is::<HTMLAnchorElement>() ||
+            element.is::<HTMLAreaElement>() ||
+            element.is::<SVGAElement>() ||
+            element.is::<MathMLElement>()
+        {
             Self::ALLOWED_ANCHOR_OR_AREA_RELATIONS
         } else if element.is::<HTMLFormElement>() {
             Self::ALLOWED_FORM_RELATIONS
@@ -347,6 +353,8 @@ pub(crate) fn get_element_target(
     assert!(
         subject.is::<HTMLAreaElement>() ||
             subject.is::<HTMLAnchorElement>() ||
+            subject.is::<SVGAElement>() ||
+            subject.is::<MathMLElement>() ||
             subject.is::<HTMLFormElement>()
     );
 
@@ -407,19 +415,22 @@ pub(crate) fn follow_hyperlink(
     // Also allow the user to open links in a new WebView by pressing either the meta or
     // control key (depending on the platform).
     let document = subject.owner_document();
-    let target_attribute_value =
-        if subject.is::<HTMLAreaElement>() || subject.is::<HTMLAnchorElement>() {
-            if document
-                .event_handler()
-                .alternate_action_keyboard_modifier_active()
-            {
-                Some(DOMString::from_static("_blank"))
-            } else {
-                get_element_target(subject, None)
-            }
+    let target_attribute_value = if subject.is::<HTMLAreaElement>() ||
+        subject.is::<HTMLAnchorElement>() ||
+        subject.is::<SVGAElement>() ||
+        subject.is::<MathMLElement>()
+    {
+        if document
+            .event_handler()
+            .alternate_action_keyboard_modifier_active()
+        {
+            Some(DOMString::from_static("_blank"))
         } else {
-            None
-        };
+            get_element_target(subject, None)
+        }
+    } else {
+        None
+    };
 
     // Step 4: Let urlRecord be the result of encoding-parsing a URL given subject's href
     //         attribute value, relative to subject's node document.

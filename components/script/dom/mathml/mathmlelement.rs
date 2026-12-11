@@ -18,6 +18,7 @@ use style::values::specified::FontSize;
 use style_traits::ParsingMode;
 use stylo_dom::ElementState;
 
+use crate::dom::activation::Activatable;
 use crate::dom::bindings::codegen::Bindings::HTMLOrSVGOrMathMLElementBinding::FocusOptions;
 use crate::dom::bindings::codegen::Bindings::MathMLElementBinding::MathMLElementMethods;
 use crate::dom::bindings::inheritance::Castable;
@@ -27,6 +28,9 @@ use crate::dom::document::focus::FocusableArea;
 use crate::dom::domstringmap::DOMStringMap;
 use crate::dom::element::attributes::storage::AttrRef;
 use crate::dom::element::{AttributeMutation, Element};
+use crate::dom::event::Event;
+use crate::dom::eventtarget::EventTarget;
+use crate::dom::links::relations::{LinkRelations, follow_hyperlink};
 use crate::dom::node::focus::FocusTrigger;
 use crate::dom::node::virtualmethods::VirtualMethods;
 use crate::dom::node::{Node, NodeTraits};
@@ -311,5 +315,24 @@ impl MathMLElementMethods<crate::DomTypeHolder> for MathMLElement {
     fn SetTabIndex(&self, cx: &mut JSContext, tab_index: i32) {
         self.element
             .set_attribute(cx, &local_name!("tabindex"), tab_index.into());
+    }
+}
+
+impl Activatable for MathMLElement {
+    fn as_element(&self) -> &Element {
+        self.upcast::<Element>()
+    }
+
+    fn is_instance_activatable(&self) -> bool {
+        self.as_element().has_attribute(&local_name!("href")) &&
+            !self
+                .as_element()
+                .has_attribute(&local_name!("contenteditable"))
+    }
+
+    fn activation_behavior(&self, cx: &mut JSContext, _event: &Event, _target: &EventTarget) {
+        let element = self.as_element();
+        let relations = LinkRelations::for_element(element);
+        follow_hyperlink(cx, element, relations, None);
     }
 }
