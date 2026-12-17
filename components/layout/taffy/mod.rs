@@ -187,15 +187,29 @@ impl TaffyItemBox {
     }
 }
 
-/// Details from Taffy grid layout that will be stored
+/// Details from Taffy grid or grid lanes layout that will be stored
 #[derive(Clone, Debug, MallocSizeOf)]
-pub(crate) struct SpecificTaffyGridInfo {
-    pub info: taffy::DetailedGridInfo<Atom>,
+pub(crate) enum SpecificTaffyGridInfo {
+    Grid(taffy::DetailedGridInfo<Atom>),
+    GridLanes(taffy::DetailedGridLanesInfo<Atom>),
 }
 
 impl SpecificTaffyGridInfo {
-    fn from_detailed_grid_layout(grid_info: taffy::DetailedGridInfo<Atom>) -> Self {
-        Self { info: grid_info }
+    /// The used row tracks, or `None` if the rows are the stacking axis of a grid lanes container.
+    pub(crate) fn rows(&self) -> Option<&taffy::DetailedGridTracksInfo<Atom>> {
+        match self {
+            Self::Grid(info) => Some(&info.rows),
+            Self::GridLanes(info) => info.rows(),
+        }
+    }
+
+    /// The used column tracks, or `None` if the columns are the stacking axis of a grid lanes
+    /// container.
+    pub(crate) fn columns(&self) -> Option<&taffy::DetailedGridTracksInfo<Atom>> {
+        match self {
+            Self::Grid(info) => Some(&info.columns),
+            Self::GridLanes(info) => info.columns(),
+        }
     }
 
     /// Resolve the grid area of an absolutely positioned grid item, returning a rectangle
@@ -230,12 +244,15 @@ impl SpecificTaffyGridInfo {
         };
 
         // Call into Taffy to resolve grid area
-        let area = self.info.resolve_absolute_grid_area(
-            item_style.grid_row(),
-            item_style.grid_column(),
-            direction,
-            padding_box,
-        );
+        let (grid_row, grid_column) = (item_style.grid_row(), item_style.grid_column());
+        let area = match self {
+            Self::Grid(info) => {
+                info.resolve_absolute_grid_area(grid_row, grid_column, direction, padding_box)
+            },
+            Self::GridLanes(info) => {
+                info.resolve_absolute_grid_area(grid_row, grid_column, direction, padding_box)
+            },
+        };
 
         // Convert grid area into a PhysicalRect, and adjust it to be relative to the content box.
         let containing_block_padding = containing_block_fragment.padding();
